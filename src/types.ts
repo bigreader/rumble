@@ -10,6 +10,16 @@ export interface Table {
   number: number
   playerIds: string[]
   winnerId: string | null
+  /**
+   * The table ended without a winner. It counts as reported, but not in the standings:
+   * nobody gets a win, a loss, or tiebreaker credit.
+   */
+  draw?: boolean
+}
+
+/** A table is done once it has a winner or is marked as a draw. */
+export function isReported(table: Table) {
+  return !!table.winnerId || !!table.draw
 }
 
 export interface Round {

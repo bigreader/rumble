@@ -1,8 +1,14 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { confirm } from './confirm'
-import { buildHistory, pairPlayers, seatPlayer, type SeatResult } from './pairing'
+import {
+  buildHistory,
+  pairPlayers,
+  pairWithChampionTable,
+  seatPlayer,
+  type SeatResult,
+} from './pairing'
 import { computeStandings } from './standings'
-import type { Round, Table, Tournament } from './types'
+import { isReported, type Round, type Table, type Tournament } from './types'
 
 export type { Standing } from './standings'
 
@@ -41,6 +47,23 @@ export function isTournament(data: unknown): data is Tournament {
 
 /** A message for the organizer, e.g. who got moved where. Not saved. */
 export const notice = ref<string | null>(null)
+
+/** Player whose past opponents are highlighted, for checking pairing novelty. Not saved. */
+export const highlightedPlayerId = ref<string | null>(null)
+
+/** How many times each player sat at a table with `playerId` in the given rounds. */
+export function opponentCounts(playerId: string, rounds: Round[]) {
+  const counts = new Map<string, number>()
+  for (const round of rounds) {
+    for (const table of round.tables) {
+      if (!table.playerIds.includes(playerId)) continue
+      for (const id of table.playerIds) {
+        if (id !== playerId) counts.set(id, (counts.get(id) ?? 0) + 1)
+      }
+    }
+  }
+  return counts
+}
 
 function load(): Tournament {
   let raw: string | null = null
@@ -123,7 +146,7 @@ export const waitingPlayers = computed(() => {
 })
 
 export const roundComplete = computed(
-  () => !!currentRound.value && currentRound.value.tables.every((t) => t.winnerId),
+  () => !!currentRound.value && currentRound.value.tables.every(isReported),
 )
 
 export function hasPlayed(playerId: string) {
@@ -211,7 +234,7 @@ export function dropPlayer(playerId: string) {
 
   // Take them out of their table this round, unless that table already reported.
   const round = currentRound.value
-  const table = round?.tables.find((t) => !t.winnerId && t.playerIds.includes(playerId))
+  const table = round?.tables.find((t) => !isReported(t) && t.playerIds.includes(playerId))
   if (!round || !table) return
   table.playerIds = table.playerIds.filter((id) => id !== playerId)
 
@@ -342,14 +365,42 @@ export function setPlannedRounds(count: number) {
   state.plannedRounds = Math.max(1, state.rounds.length, Math.min(20, Math.round(count)))
 }
 
+/** Set or clear a table's winner (clearing any draw). */
 export function setWinner(table: Table, playerId: string | null) {
   table.winnerId = playerId
+  table.draw = undefined
 }
 
-export function pairNextRound() {
+export function setDraw(table: Table) {
+  table.winnerId = null
+  table.draw = true
+}
+
+/**
+ * When the next round is the last planned one and a champion table is possible (see
+ * pairWithChampionTable), both ways of pairing it. Only offered when the normal
+ * pairing doesn't already seat the leaders together; picking "normal" then uses
+ * exactly the pairing that was checked.
+ */
+export const championTableOption = computed(() => {
+  if (!roundComplete.value || state.rounds.length + 1 !== state.plannedRounds) return null
+  const ids = activePlayers.value.map((p) => p.id)
+  const history = buildHistory(state.rounds)
+  const champion = pairWithChampionTable(ids, history)
+  if (!champion) return null
+  const leaders = champion[0]!
+  const normal = pairPlayers(ids, history)
+  const isLeaders = (t: string[]) =>
+    t.length === leaders.length && leaders.every((id) => t.includes(id))
+  if (normal.some(isLeaders)) return null
+  return { leaders, wins: history.wins.get(leaders[0]!) ?? 0, normal, champion }
+})
+
+/** Pair the next round; `groups` overrides the normal pairing (e.g. a champion table). */
+export function pairNextRound(groups?: string[][]) {
   const ids = activePlayers.value.map((p) => p.id)
   if (ids.length < 2) return
-  const groups = pairPlayers(ids, buildHistory(state.rounds))
+  groups ??= pairPlayers(ids, buildHistory(state.rounds))
   state.rounds.push({
     tables: groups.map((playerIds, i) => ({
       id: newId(),
@@ -380,7 +431,7 @@ export function pairTiebreaker() {
 export function repairUnreported() {
   const round = currentRound.value
   if (!round) return
-  const open = round.tables.filter((t) => !t.winnerId)
+  const open = round.tables.filter((t) => !isReported(t))
   const active = new Set(activePlayers.value.map((p) => p.id))
   const ids = [...open.flatMap((t) => t.playerIds), ...waitingPlayers.value.map((p) => p.id)]
   const groups = pairPlayers(
@@ -390,7 +441,7 @@ export function repairUnreported() {
   if (!groups.length) return
   // Reuse the freed table numbers first so physical tables keep their numbers.
   const freeNumbers = open.map((t) => t.number).sort((a, b) => a - b)
-  round.tables = round.tables.filter((t) => t.winnerId)
+  round.tables = round.tables.filter(isReported)
   for (const playerIds of groups) {
     const number = freeNumbers.shift()
     if (number === undefined) createTable(round, playerIds)

@@ -5,11 +5,15 @@ import { confirm } from '@/confirm'
 import {
   deleteCurrentRound,
   movePlayer,
+  championTableOption,
+  highlightedPlayerId,
+  opponentCounts,
   pairNextRound,
   pairTiebreaker,
   playerName,
   repairUnreported,
   roundComplete,
+  setDraw,
   setWinner,
   state,
   swapPlayers,
@@ -18,7 +22,7 @@ import {
   unseatPlayer,
   waitingPlayers,
 } from '@/store'
-import type { Round, Table } from '@/types'
+import { isReported, type Round, type Table } from '@/types'
 import TableCard from './TableCard.vue'
 
 const viewIndex = ref(state.rounds.length - 1)
@@ -39,11 +43,24 @@ const roundNumber = computed(() => state.rounds.indexOf(round.value) + 1)
 const isCurrent = computed(() => roundNumber.value === state.rounds.length)
 const tables = computed(() => [...round.value.tables].sort((a, b) => a.number - b.number))
 const winsBefore = computed(() => buildHistory(state.rounds.slice(0, roundNumber.value - 1)).wins)
-const reportedCount = computed(() => round.value.tables.filter((t) => t.winnerId).length)
+// Highlighted player's opponents from rounds before the one being viewed.
+const metBefore = computed(() =>
+  highlightedPlayerId.value
+    ? opponentCounts(highlightedPlayerId.value, state.rounds.slice(0, roundNumber.value - 1))
+    : new Map<string, number>(),
+)
+const reportedCount = computed(() => round.value.tables.filter(isReported).length)
 const roundLabel = (r: Round, index: number) => (r.tiebreaker ? 'Tiebreaker' : `Round ${index + 1}`)
 const tiedNames = computed(() => {
   const names = tiedLeaders.value.map((p) => p.name)
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+})
+const championSummary = computed(() => {
+  const option = championTableOption.value
+  if (!option) return ''
+  const names = option.leaders.map(playerName)
+  const wins = option.wins === 1 ? '1 win' : `${option.wins} wins`
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} lead with ${wins}.`
 })
 const isFinalRound = computed(() => state.rounds.length >= state.plannedRounds)
 
@@ -161,9 +178,17 @@ async function removeRound() {
           :class="[roundComplete && !isFinalRound ? 'btn-solid' : 'btn-outline', 'theme-primary']"
           :disabled="!roundComplete"
           :title="roundComplete ? undefined : 'Report every table first'"
-          @click="pairNextRound"
+          @click="pairNextRound(championTableOption?.normal)"
         >
           {{ isFinalRound ? 'Pair extra round' : `Pair round ${roundNumber + 1}` }}
+        </button>
+        <button
+          v-if="!arranging && championTableOption"
+          type="button"
+          class="btn-outline theme-primary"
+          @click="pairNextRound(championTableOption.champion)"
+        >
+          Pair champion table
         </button>
         <button
           v-if="!arranging && roundComplete && isFinalRound && tiedLeaders.length"
@@ -209,8 +234,21 @@ async function removeRound() {
       </div>
     </div>
     <p v-else-if="isCurrent && !roundComplete" class="fg-3">
-      Tap a player to mark them as their table's winner.
+      Click a player to mark them as the winner of their table.
     </p>
+    <div v-else-if="isCurrent && championTableOption" class="alert theme-info mb-3">
+      <div>
+        {{ championSummary }} For the final round you can seat just them at a
+        <strong>champion table</strong>: its winner finishes alone in first (unless it's a draw).
+        Everyone else is paired as usual, at tables of
+        {{
+          championTableOption.champion
+            .slice(1)
+            .map((t) => t.length)
+            .join(', ') || 'none'
+        }}.
+      </div>
+    </div>
     <div v-else-if="isCurrent && isFinalRound" class="alert theme-success mb-3">
       <template v-if="tiedLeaders.length">
         {{ tiedNames }} are tied for first. Pair a tiebreaker table to settle it, or go by the
@@ -233,8 +271,12 @@ async function removeRound() {
         :arranging="arranging"
         :selected-id="selectedId"
         :wins="winsBefore"
+        :highlighted-id="highlightedPlayerId"
+        :met="metBefore"
         @player="onPlayer(table, $event)"
         @move-here="moveSelected(table)"
+        @draw="setDraw(table)"
+        @clear="setWinner(table, null)"
       />
       <button
         v-if="arranging && selectedId"

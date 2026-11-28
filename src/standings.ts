@@ -1,10 +1,12 @@
-import type { Player, Round } from './types'
+import { isReported, type Player, type Round } from './types'
 
 export interface Standing {
   player: Player
   rank: number
   wins: number
+  /** Games with a result, including draws. Losses are played − wins − draws. */
   played: number
+  draws: number
   /**
    * Tiebreaker 1, strength of schedule: the average win rate of everyone they've sat
    * with (one entry per opponent per game, each counted as at least 25%).
@@ -12,25 +14,39 @@ export interface Standing {
    */
   opponentWinRate: number | null
   /**
-   * Tiebreaker 2: wins minus expected wins, where each game is expected to give
-   * 1/size wins. A win at a 4-player table is +0.75, at a 3-player table +0.67.
+   * Tiebreaker 2, table-size points: each game gives 12 for a win, minus 12 ÷ table
+   * size. A win at a table of 4 is +9 and a loss −3; at a table of 3, +8 and −4;
+   * at a table of 2, +6 and −6. A draw is 0. (12 × wins above expected, kept as
+   * whole numbers.)
    */
-  aboveExpected: number
+  points: number
 }
 
 const MIN_OPPONENT_WIN_RATE = 0.25
 
-/** Players ranked by wins, then opponents' win rate, then wins above expected. */
+const POINTS_PER_WIN = 12
+
+/** Players ranked by wins, then opponents' win rate, then table-size points. */
 export function computeStandings(players: Player[], rounds: Round[]): Standing[] {
-  const games = rounds.flatMap((r) => r.tables).filter((t) => t.winnerId)
+  // Every reported table is a game. A draw is a game nobody won: it counts as
+  // played (lowering win rates) and towards Opp, but gives no points.
+  const games = rounds.flatMap((r) => r.tables).filter(isReported)
   const wins = new Map<string, number>()
   const played = new Map<string, number>()
-  const expected = new Map<string, number>()
+  const draws = new Map<string, number>()
+  const points = new Map<string, number>()
+  const add = (map: Map<string, number>, id: string, amount = 1) =>
+    map.set(id, (map.get(id) ?? 0) + amount)
   for (const table of games) {
-    wins.set(table.winnerId!, (wins.get(table.winnerId!) ?? 0) + 1)
+    if (table.winnerId) add(wins, table.winnerId)
     for (const id of table.playerIds) {
-      played.set(id, (played.get(id) ?? 0) + 1)
-      expected.set(id, (expected.get(id) ?? 0) + 1 / table.playerIds.length)
+      add(played, id)
+      if (!table.winnerId) {
+        add(draws, id)
+        continue
+      }
+      const won = id === table.winnerId ? POINTS_PER_WIN : 0
+      add(points, id, won - POINTS_PER_WIN / table.playerIds.length)
     }
   }
 
@@ -54,8 +70,9 @@ export function computeStandings(players: Player[], rounds: Round[]): Standing[]
       rank: 0,
       wins: playerWins,
       played: played.get(player.id) ?? 0,
+      draws: draws.get(player.id) ?? 0,
       opponentWinRate: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null,
-      aboveExpected: playerWins - (expected.get(player.id) ?? 0),
+      points: points.get(player.id) ?? 0,
     }
   })
 
@@ -64,7 +81,7 @@ export function computeStandings(players: Player[], rounds: Round[]): Standing[]
   const compare = (a: Standing, b: Standing) =>
     b.wins - a.wins ||
     round(b.opponentWinRate ?? -1) - round(a.opponentWinRate ?? -1) ||
-    round(b.aboveExpected) - round(a.aboveExpected)
+    round(b.points) - round(a.points)
 
   rows.sort((a, b) => compare(a, b) || a.player.name.localeCompare(b.player.name))
   rows.forEach((row, i) => {

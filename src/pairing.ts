@@ -1,4 +1,4 @@
-import type { Round, Table } from './types'
+import { isReported, type Round, type Table } from './types'
 
 /**
  * What the pairing logic knows about past rounds: how many wins each player has,
@@ -153,6 +153,23 @@ export function pairPlayers(playerIds: string[], history: History): string[][] {
     .map((t) => t.map((i) => playerIds[i]!))
 }
 
+/**
+ * A final-round option: one "champion table" of exactly the players with the most
+ * wins, and everyone else paired as usual. Whoever wins that table finishes alone in
+ * first: the other champions stay level and nobody else can catch up.
+ *
+ * Only offered for 3 or 4 leaders, and only when the rest can be paired (not exactly
+ * one player left over). The champion table comes first. Returns null otherwise.
+ */
+export function pairWithChampionTable(playerIds: string[], history: History): string[][] | null {
+  const wins = (id: string) => history.wins.get(id) ?? 0
+  const top = Math.max(...playerIds.map(wins))
+  const leaders = playerIds.filter((id) => wins(id) === top)
+  const rest = playerIds.filter((id) => wins(id) !== top)
+  if (leaders.length < 3 || leaders.length > 4 || rest.length === 1) return null
+  return [leaders, ...pairPlayers(rest, history)]
+}
+
 export type SeatResult =
   | { kind: 'joined'; table: Table }
   | { kind: 'newTable'; table: Table; pulled: { playerId: string; from: Table | null }[] }
@@ -178,7 +195,7 @@ export function seatPlayer(
   createTable: (playerIds: string[]) => Table,
   waiting: string[] = [],
 ): SeatResult {
-  const open = tables.filter((t) => t.winnerId === null)
+  const open = tables.filter((t) => !isReported(t))
   if (!open.length) return { kind: 'unseated' }
 
   const costWith = (ids: string[]) =>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { playerName } from '@/store'
-import type { Table } from '@/types'
+import { isReported, type Table } from '@/types'
+import ActionMenu from './ActionMenu.vue'
 
 const props = defineProps<{
   table: Table
@@ -11,12 +12,15 @@ const props = defineProps<{
   selectedId: string | null
   /** Each player's wins coming into this round. */
   wins: Map<string, number>
+  /** Player whose past opponents are highlighted, and how often each was met before. */
+  highlightedId: string | null
+  met: Map<string, number>
 }>()
 
-const emit = defineEmits<{ player: [playerId: string]; moveHere: [] }>()
+const emit = defineEmits<{ player: [playerId: string]; moveHere: []; draw: []; clear: [] }>()
 
 const size = computed(() => props.table.playerIds.length)
-const reported = computed(() => !!props.table.winnerId)
+const reported = computed(() => isReported(props.table))
 // Reported tables are left alone while rearranging, so results can't be lost by accident.
 const locked = computed(() => props.arranging && reported.value)
 const canMoveHere = computed(
@@ -44,8 +48,17 @@ function winsLabel(id: string, add = 0) {
       >
         {{ size }}p
       </span>
-      <span v-if="reported" class="badge theme-success ms-auto">Reported</span>
+      <span v-if="table.draw" class="badge badge-subtle theme-warning ms-auto">Draw</span>
+      <span v-else-if="reported" class="badge theme-success ms-auto">Reported</span>
       <span v-else class="badge badge-subtle theme-secondary ms-auto">Playing</span>
+      <ActionMenu v-if="!arranging" :label="`Actions for Table ${table.number}`">
+        <button v-if="!table.draw" type="button" class="menu-item" @click="emit('draw')">
+          Mark as draw
+        </button>
+        <button v-if="reported" type="button" class="menu-item" @click="emit('clear')">
+          Clear result
+        </button>
+      </ActionMenu>
     </header>
 
     <div class="list-group list-group-flush">
@@ -58,12 +71,17 @@ function winsLabel(id: string, add = 0) {
           'theme-success winner': !arranging && id === table.winnerId,
           other: !arranging && reported && id !== table.winnerId,
           'theme-primary selected': arranging && id === selectedId,
+          'highlight-player': id === highlightedId,
+          'highlight-met': met.has(id),
         }"
         :disabled="locked"
         :aria-pressed="arranging ? id === selectedId : id === table.winnerId"
         @click="emit('player', id)"
       >
         <span class="flex-grow-1">{{ playerName(id) }}</span>
+        <span v-if="met.has(id)" class="badge badge-subtle theme-warning">
+          {{ met.get(id)! > 1 ? `met ${met.get(id)}×` : 'met' }}
+        </span>
         <span v-if="id === table.winnerId" class="badge theme-success">{{ winsLabel(id, 1) }}</span>
         <span v-else class="fs-sm fg-3">{{ winsLabel(id) }}</span>
       </button>
@@ -75,7 +93,7 @@ function winsLabel(id: string, add = 0) {
       </button>
     </div>
     <div v-else-if="locked" class="card-footer fs-sm fg-3">
-      Reported. Clear the winner to change this table.
+      Reported. Clear the result to change this table.
     </div>
   </section>
 </template>
@@ -93,6 +111,12 @@ function winsLabel(id: string, add = 0) {
   min-height: 3rem;
 }
 
+.highlight-player {
+  box-shadow: inset 4px 0 0 var(--bs-primary-bg);
+}
+.highlight-met {
+  box-shadow: inset 4px 0 0 var(--bs-warning-bg);
+}
 .winner {
   font-weight: 600;
   background-color: var(--bs-theme-bg-subtle);

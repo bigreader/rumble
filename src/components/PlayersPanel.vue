@@ -3,9 +3,13 @@ import { computed } from 'vue'
 import { confirm } from '@/confirm'
 import {
   activePlayers,
+  currentRound,
   dropPlayer,
   hasPlayed,
+  highlightedPlayerId,
   offerSeats,
+  opponentCounts,
+  playerName,
   reinstatePlayer,
   removePlayer,
   roundComplete,
@@ -23,14 +27,50 @@ function percent(rate: number | null) {
   return rate === null ? '–' : `${(rate * 100).toFixed(1)}%`
 }
 
+// Whole numbers normally; tables of 5 or 7 (only by rearranging) give fractions.
 function signed(value: number) {
-  const rounded = Math.round(value * 100) / 100
-  if (rounded === 0) return '0.00'
-  return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(2)}`
+  const rounded = Math.round(value * 10) / 10
+  if (rounded === 0) return '0'
+  const digits = Number.isInteger(rounded) ? 0 : 1
+  return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(digits)}`
 }
 
 // Lets the menu's "Rename" start editing the name in that row.
 const nameEditors: Record<string, InstanceType<typeof EditableName> | null> = {}
+
+// Past opponents of the highlighted player, in rounds before the current one.
+const metBefore = computed(() =>
+  highlightedPlayerId.value
+    ? opponentCounts(highlightedPlayerId.value, state.rounds.slice(0, -1))
+    : new Map<string, number>(),
+)
+
+const highlightSummary = computed(() => {
+  const id = highlightedPlayerId.value
+  if (!id) return ''
+  const name = playerName(id)
+  const met = metBefore.value.size
+  const before = state.rounds.length > 1 ? 'before this round' : 'yet'
+  let text = `${name} has met ${met} ${met === 1 ? 'player' : 'players'} ${before}.`
+  const table = currentRound.value?.tables.find((t) => t.playerIds.includes(id))
+  if (table) {
+    const repeats = table.playerIds.filter((other) => metBefore.value.has(other)).length
+    text += repeats
+      ? ` ${repeats} of them ${repeats === 1 ? 'is' : 'are'} at their table this round.`
+      : ' Their table this round is all new opponents.'
+  }
+  return text
+})
+
+function toggleHighlight(playerId: string) {
+  highlightedPlayerId.value = highlightedPlayerId.value === playerId ? null : playerId
+}
+
+function metLabel(count: number) {
+  return count > 1 ? `met ${count}×` : 'met'
+}
+
+const anyDraws = computed(() => standings.value.some((row) => row.draws > 0))
 
 const finished = computed(() => roundComplete.value && state.rounds.length >= state.plannedRounds)
 
@@ -60,6 +100,15 @@ async function drop({ player }: Standing) {
         <span class="fg-3 fs-sm">{{ activePlayers.length }} playing</span>
       </div>
       <PlayerAddForm />
+      <div v-if="highlightedPlayerId" class="alert theme-warning fs-sm py-2 px-3 mb-0 mt-3">
+        <div class="flex-grow-1">{{ highlightSummary }}</div>
+        <button
+          type="button"
+          class="btn-close"
+          aria-label="Stop highlighting"
+          @click="toggleHighlight(highlightedPlayerId)"
+        ></button>
+      </div>
     </div>
 
     <table class="table mb-0">
@@ -67,10 +116,12 @@ async function drop({ player }: Standing) {
         <tr>
           <th scope="col" class="text-end">#</th>
           <th scope="col">Name</th>
-          <th scope="col" class="text-end" title="Wins and losses">Record</th>
+          <th scope="col" class="text-end" title="Wins-losses, plus draws if any">
+            {{ anyDraws ? 'W-L-D' : 'Record' }}
+          </th>
           <th scope="col" class="text-end tiebreak" title="Opponents' average win rate">Opp</th>
-          <th scope="col" class="text-end tiebreak" title="Wins above expected for table sizes">
-            ±
+          <th scope="col" class="text-end tiebreak" title="Tiebreaker points for table sizes">
+            Pts
           </th>
           <th scope="col"><span class="visually-hidden">Actions</span></th>
         </tr>
@@ -79,7 +130,12 @@ async function drop({ player }: Standing) {
         <tr
           v-for="row in standings"
           :key="row.player.id"
-          :class="{ dropped: row.player.dropped, champion: finished && row.rank === 1 }"
+          :class="{
+            dropped: row.player.dropped,
+            champion: finished && row.rank === 1,
+            'highlight-player': row.player.id === highlightedPlayerId,
+            'highlight-met': metBefore.has(row.player.id),
+          }"
         >
           <td class="text-end">{{ row.rank }}</td>
           <td>
@@ -91,16 +147,27 @@ async function drop({ player }: Standing) {
             <span v-if="row.player.dropped" class="badge badge-subtle theme-secondary ms-2"
               >Dropped</span
             >
+            <span v-if="metBefore.has(row.player.id)" class="badge badge-subtle theme-warning ms-2">
+              {{ metLabel(metBefore.get(row.player.id)!) }}
+            </span>
           </td>
           <td class="text-end fw-semibold text-nowrap">
-            {{ row.wins }}-{{ row.played - row.wins }}
+            {{ row.wins }}-{{ row.played - row.wins - row.draws
+            }}<template v-if="row.draws">-{{ row.draws }}</template>
           </td>
           <td class="text-end tiebreak">{{ percent(row.opponentWinRate) }}</td>
-          <td class="text-end tiebreak">{{ signed(row.aboveExpected) }}</td>
+          <td class="text-end tiebreak">{{ signed(row.points) }}</td>
           <td class="text-end">
             <ActionMenu :label="`Actions for ${row.player.name}`">
               <button type="button" class="menu-item" @click="nameEditors[row.player.id]?.start()">
                 Rename
+              </button>
+              <button type="button" class="menu-item" @click="toggleHighlight(row.player.id)">
+                {{
+                  row.player.id === highlightedPlayerId
+                    ? 'Hide past opponents'
+                    : 'Show past opponents'
+                }}
               </button>
               <button
                 v-if="!row.player.dropped"
@@ -128,9 +195,14 @@ async function drop({ player }: Standing) {
     </table>
 
     <p class="fs-xs fg-3 px-3 py-2 mb-0">
-      Ties are broken by <strong>Opp</strong>, the average win rate of everyone they've played
-      against (counted as at least 25% each), then <strong>±</strong>, wins above what their table
-      sizes would predict (a win at a table of 4 is +0.75, a loss −0.25).
+      Standings are ordered by <strong>record</strong>, then by <strong>Opp</strong>, the average
+      win rate of faced opponents, then <strong>Pts</strong>, points per win/loss based on table
+      size.
+    </p>
+
+    <p class="fs-xs fg-3 px-3 py-2 mb-0">
+      Pairings are ordered by <strong>record</strong>, then by players who haven't faced each other
+      before, then randomly.
     </p>
 
     <div class="card-footer d-flex align-items-center justify-content-between gap-2 flex-wrap">
@@ -145,15 +217,26 @@ async function drop({ player }: Standing) {
 .table th {
   vertical-align: middle;
 }
+
 .table td.tiebreak,
 .table th.tiebreak {
   padding-inline: 0.25rem;
   font-size: var(--bs-font-size-sm);
   font-variant-numeric: tabular-nums;
 }
+
+.highlight-player td:first-child {
+  box-shadow: inset 4px 0 0 var(--bs-primary-bg);
+}
+
+.highlight-met td:first-child {
+  box-shadow: inset 4px 0 0 var(--bs-warning-bg);
+}
+
 .dropped td {
   color: var(--bs-fg-3);
 }
+
 .champion td {
   background-color: var(--bs-success-bg-subtle);
 }

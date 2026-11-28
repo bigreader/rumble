@@ -15,7 +15,7 @@ import RoundCountInput from './RoundCountInput.vue'
 
 const count = computed(() => activePlayers.value.length)
 
-const testCount = ref(8)
+const testCount = ref(10)
 
 /** Add "Player 1", "Player 2", ... skipping names already in use. */
 function addTestPlayers() {
@@ -53,7 +53,7 @@ const tablePreview = computed(() => {
             v-model.number="testCount"
             type="number"
             min="1"
-            max="64"
+            max="128"
             required
             class="form-control form-control-sm test-count"
             aria-label="Number of test players"
@@ -105,7 +105,7 @@ const tablePreview = computed(() => {
           type="button"
           class="btn-solid theme-primary btn-lg w-100"
           :disabled="count < 2"
-          @click="pairNextRound"
+          @click="pairNextRound()"
         >
           Pair round 1
         </button>
@@ -121,14 +121,17 @@ const tablePreview = computed(() => {
   max-width: 40rem;
   margin-inline: auto;
 }
+
 .test-count {
   width: 4.5rem;
 }
+
 .chip {
   --bs-chip-height: 2.25rem;
   --bs-chip-font-size: 1rem;
   --bs-chip-dismiss-size: 1.25rem;
 }
+
 .dropped :deep(.name) {
   color: var(--bs-fg-3);
   text-decoration: line-through;

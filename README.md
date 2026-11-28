@@ -37,6 +37,11 @@ npm run dev        # http://localhost:5173
   them again to clear it. Each table card shows its size ("4p") and whether it's still
   Playing or Reported. Players show their wins coming into this round, and the winner gets a
   badge with their new total.
+- **Draws**: a table's ⋮ menu has **Mark as draw** and **Clear result**. A drawn table counts
+  as reported, so the round can finish. Each player gets a draw, which is a game played with
+  no win and no loss, shown as a third number in their record (e.g. "1-0-1"). Draws lower
+  win rates, so they affect **Opp**, and give 0 **Pts**. For pairing, its players count as
+  having met. Tapping a player on a drawn table makes them the winner instead.
 - **Pair the next round**: **Pair round N** is enabled once every table has reported. After
   the planned rounds it becomes **Pair extra round**, which also raises the planned count.
 - **Past rounds** have tabs at the top. Winners there can still be corrected. This updates
@@ -55,12 +60,12 @@ npm run dev        # http://localhost:5173
   Deleting round 1 returns to setup.
 
 Tables that have reported are locked while rearranging, so a result can't be lost by
-accident. Clear the winner first to change one of those tables.
+accident. Clear the result first to change one of those tables.
 
 ### Players and standings
 
-The side panel shows each player's rank, **Record** (wins-losses), and the two tiebreaker
-columns, **Opp** and **±** (see [Standings](#standings)). After the final round it's titled
+The side panel shows each player's rank, **Record** (wins-losses; once anyone has a draw the header becomes **W-L-D**), and the two tiebreaker
+columns, **Opp** and **Pts** (see [Standings](#standings)). After the final round it's titled
 "Final standings" and highlights first place. Rounds a player sat out don't count as losses.
 
 The ⋮ menu on each row has:
@@ -69,6 +74,11 @@ The ⋮ menu on each row has:
 - **Drop**, with confirmation. The player leaves their table if it hasn't reported yet, and
   isn't paired in later rounds. Their results are kept.
 - **Bring back**, for dropped players.
+- **Show past opponents**, a testing aid for checking how well pairing avoids repeat
+  opponents. Everyone the player has sat with in earlier rounds is marked "met" (or
+  "met 2×"), in the list and on the table cards. A summary says how many different players
+  they've met, and how many of those are at their table this round. Choose it again, or
+  press × on the summary, to turn it off.
 - **Delete**, only for dropped players who have never played.
 
 ### Latecomers and the waiting list
@@ -90,6 +100,21 @@ seats them later using the same rules. They can also be placed by hand in Rearra
 
 If dropping a player leaves only one person at their table, that person is moved to another
 table, joining waiting players first if there are any.
+
+### Champion table
+
+Before the last planned round, if 3 or 4 players share the most wins, Rumble offers
+**Pair champion table** next to the normal **Pair round N**. The final round then seats exactly
+those leaders at one table, and everyone else is paired as usual. The banner shows the
+resulting table sizes, which can include a 2-player table.
+
+The winner of that table finishes alone in first. The other leaders stay level, and nobody
+else can reach their total. The only exception is a draw, in which case the tiebreaker
+table below still applies.
+
+It's only offered when the normal pairing wouldn't already seat the leaders together, and
+when it leaves no single player unpaired. Choosing **Pair round N** uses exactly the normal
+pairing that was checked.
 
 ### Tiebreaker table
 
@@ -139,10 +164,13 @@ The code is in [src/standings.ts](src/standings.ts). Only reported tables count.
 Players are ranked by **wins**, then:
 
 1. **Opp** (strength of schedule): the average win rate of everyone they've sat with. Each
-   opponent counts once per game, and anyone below 25% counts as 25%. Shown to one decimal
-   place, so the displayed order always matches the ranking.
-2. **±** (wins above expected): each game is expected to give 1 ÷ table size wins, so a win at
-   a table of 4 is +0.75, a loss −0.25, and a win at a table of 3 is +0.67.
+   opponent counts once per game, and anyone below 25% counts as 25%. Draws count as games
+   without a win. Shown to one decimal place, so the displayed order always matches the
+   ranking.
+2. **Pts** (table-size points): each game gives 12 for a win, minus 12 ÷ table size. A win at
+   a table of 4 is +9 and a loss −3; at a table of 3, +8 and −4; at a table of 2, +6 and −6.
+   That's 12 × wins above expected, so smaller tables count for less. Tables of 5 or 7 (only
+   possible by rearranging) give fractional points, shown to one decimal place. A draw is 0.
 
 Players tied on all three share a rank. Players who haven't played a reported game show "–"
 for Opp and rank after everyone else with the same wins.
@@ -218,7 +246,7 @@ repeat counts) rather than exact tables.
   table sizes only.
 - **No undo**. Destructive actions ask for confirmation, and **Delete this round** can undo a
   pairing, but there's no general undo history.
-- **No head-to-head or random final tiebreaker**: players tied on wins, Opp and ± share a
+- **No head-to-head or random final tiebreaker**: players tied on wins, Opp and Pts share a
   rank.
 - **Bootstrap 6 is an alpha release.** The app only uses its compiled CSS, so swapping it out
   would be confined to class names.

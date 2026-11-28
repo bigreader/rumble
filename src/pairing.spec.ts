@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildHistory, pairPlayers, seatPlayer, tableSizes, type History } from './pairing'
+import {
+  buildHistory,
+  pairPlayers,
+  pairWithChampionTable,
+  seatPlayer,
+  tableSizes,
+  type History,
+} from './pairing'
 import type { Round, Table } from './types'
 
 const ids = (count: number) => Array.from({ length: count }, (_, i) => `p${i}`)
@@ -118,7 +125,50 @@ describe('pairPlayers', () => {
   })
 })
 
+describe('pairWithChampionTable', () => {
+  const withWins = (wins: Record<string, number>): History => ({
+    wins: new Map(Object.entries(wins)),
+    met: new Map(),
+    smallSeats: new Map(),
+  })
+
+  it('seats exactly the leaders together and pairs everyone else', () => {
+    const players = ids(8)
+    const tables = pairWithChampionTable(players, withWins({ p0: 2, p1: 2, p2: 2, p3: 1 }))!
+    expect([...tables[0]!].sort()).toEqual(['p0', 'p1', 'p2'])
+    expect(
+      tables
+        .slice(1)
+        .map((t) => t.length)
+        .sort(),
+    ).toEqual([2, 3])
+    expect(tables.flat().sort()).toEqual([...players].sort())
+  })
+
+  it('works with 4 leaders', () => {
+    const tables = pairWithChampionTable(ids(10), withWins({ p0: 1, p1: 1, p2: 1, p3: 1 }))!
+    expect([...tables[0]!].sort()).toEqual(['p0', 'p1', 'p2', 'p3'])
+  })
+
+  it('is not offered for 2 or 5+ leaders, or when one player would be left over', () => {
+    expect(pairWithChampionTable(ids(8), withWins({ p0: 1, p1: 1 }))).toBeNull()
+    expect(
+      pairWithChampionTable(ids(8), withWins({ p0: 1, p1: 1, p2: 1, p3: 1, p4: 1 })),
+    ).toBeNull()
+    expect(pairWithChampionTable(ids(5), withWins({ p0: 1, p1: 1, p2: 1, p3: 1 }))).toBeNull()
+  })
+})
+
 describe('small table rotation', () => {
+  it('counts a drawn table as having met, with no wins', () => {
+    const history = buildHistory([
+      { tables: [{ id: 't', number: 1, playerIds: ['a', 'b', 'c'], winnerId: null, draw: true }] },
+    ])
+    expect(history.met.get('a|b')).toBe(1)
+    expect(history.wins.size).toBe(0)
+    expect(history.smallSeats.get('a')).toBe(1)
+  })
+
   it('counts small seats from past rounds', () => {
     const history = buildHistory([
       roundOf([

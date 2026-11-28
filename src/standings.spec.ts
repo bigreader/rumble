@@ -24,16 +24,28 @@ describe('computeStandings', () => {
     expect(rows[0]!.rank).toBe(1)
   })
 
-  it('computes wins above expected from table sizes', () => {
+  it('gives table-size points per game', () => {
     const rows = byName(
       computeStandings(players('a', 'b', 'c', 'd', 'e', 'f', 'g'), [
         round([['a', 'b', 'c', 'd'], 'a'], [['e', 'f', 'g'], 'e']),
       ]),
     )
-    expect(rows.a!.aboveExpected).toBeCloseTo(0.75)
-    expect(rows.b!.aboveExpected).toBeCloseTo(-0.25)
-    expect(rows.e!.aboveExpected).toBeCloseTo(2 / 3)
-    expect(rows.f!.aboveExpected).toBeCloseTo(-1 / 3)
+    expect(rows.a!.points).toBe(9)
+    expect(rows.b!.points).toBe(-3)
+    expect(rows.e!.points).toBe(8)
+    expect(rows.f!.points).toBe(-4)
+  })
+
+  it('gives ±6 at a table of 2 and adds points across games', () => {
+    const rows = byName(
+      computeStandings(players('a', 'b', 'c'), [
+        round([['a', 'b'], 'a']),
+        round([['a', 'b', 'c'], 'b']),
+      ]),
+    )
+    expect(rows.a!.points).toBe(6 - 4)
+    expect(rows.b!.points).toBe(-6 + 8)
+    expect(rows.c!.points).toBe(-4)
   })
 
   it('uses opponents’ win rate with a 25% floor', () => {
@@ -51,7 +63,7 @@ describe('computeStandings', () => {
     expect(rows.d!.opponentWinRate).toBeCloseTo((1 + 0.25 + 0.5 + 0.5 + 0.25 + 0.25) / 6)
   })
 
-  it('breaks ties by opponents’ win rate, then wins above expected', () => {
+  it('breaks ties by opponents’ win rate, then table-size points', () => {
     const list = computeStandings(players('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'), [
       round([['a', 'b', 'c', 'd'], 'a'], [['e', 'f', 'g', 'h'], 'e']),
       round([['a', 'e', 'b', 'f'], 'a'], [['c', 'd', 'g', 'h'], 'c']),
@@ -96,6 +108,25 @@ describe('computeStandings', () => {
     // x hasn't played: no opponents' win rate, ranked after everyone who has.
     expect(r.x!.opponentWinRate).toBeNull()
     expect(rows.at(-1)!.player.name).toBe('x')
+  })
+
+  it('counts a draw as a game with no win, no loss and no points', () => {
+    // Round 1: a beats b. Round 2: a, b and c draw.
+    const rows = byName(
+      computeStandings(players('a', 'b', 'c'), [
+        round([['a', 'b'], 'a']),
+        {
+          tables: [{ id: 't', number: 1, playerIds: ['a', 'b', 'c'], winnerId: null, draw: true }],
+        },
+      ]),
+    )
+    expect(rows.a).toMatchObject({ wins: 1, played: 2, draws: 1, points: 6 })
+    expect(rows.b).toMatchObject({ wins: 0, played: 2, draws: 1, points: -6 })
+    expect(rows.c).toMatchObject({ wins: 0, played: 1, draws: 1, points: 0 })
+    // c's opponents: a (1 win in 2 games = 50%) and b (0%, floored to 25%).
+    expect(rows.c!.opponentWinRate).toBeCloseTo((0.5 + 0.25) / 2)
+    // a's opponents: b, then b (25% floor) and c (0 wins, floored to 25%).
+    expect(rows.a!.opponentWinRate).toBeCloseTo(0.25)
   })
 
   it('ignores tables that have not reported', () => {

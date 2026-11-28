@@ -3,3 +3,5 @@
 - The project uses Vue 3 SFC for a simple single-page app. Use plenty of reusable components for UI elements as appropriate. Use Bootstrap 6 as the UI framework.
 - Reliability is key for this project. The app should never become unrecoverable in the middle of an event. Be cautious with tournament data, since it can't be easily recreated if lost.
 - This is intended to be a quick and dirty local app that doesn't need any sort of backend, cloud connection, or accounts/identity.
+- It's fine to commit straight to main and push - I'm the only developer on this project and it's not a public-facing app.
+- Before committing, run `npm run format` to prettify everything.
