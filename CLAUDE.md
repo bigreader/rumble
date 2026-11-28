@@ -1,0 +1,5 @@
+- Golden rule: Don't overengineer. Keep it simple, maintainable by hand, and don't overcomplicate things for developers or users.
+- Use existing stuff when available. Ask before adding substantial new packages, functionality, or changes.
+- The project uses Vue 3 SFC for a simple single-page app. Use plenty of reusable components for UI elements as appropriate. Use Bootstrap 6 as the UI framework.
+- Reliability is key for this project. The app should never become unrecoverable in the middle of an event. Be cautious with tournament data, since it can't be easily recreated if lost.
+- This is intended to be a quick and dirty local app that doesn't need any sort of backend, cloud connection, or accounts/identity.

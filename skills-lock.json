@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "skills": {
+    "bootstrap-color-system": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-color-system/SKILL.md",
+      "computedHash": "0aa4cf0f8e3fda9c2355646d25e27d4a6a24cb8e83cddfdbddc2d4dc9c5c0bca"
+    },
+    "bootstrap-component": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-component/SKILL.md",
+      "computedHash": "032082fb9cdad967d7d0dae7d3c17ce1e8005ac0bc83dbfe7b5e9b9aeefeaf42"
+    },
+    "bootstrap-component-js": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-component-js/SKILL.md",
+      "computedHash": "f9144d4a79651f70d467825af9bda3aa9631bf6bfb70e206d09acfa68505b672"
+    },
+    "bootstrap-npm": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-npm/SKILL.md",
+      "computedHash": "c816d45bf5dcdd462d13bd5b49bf15942611e93bdb6848999acb60df65f27a65"
+    },
+    "bootstrap-parcel": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-parcel/SKILL.md",
+      "computedHash": "3565cb4218f850746cf2705ba7c972850d889608b97ed090f5a18ccaf9e1e8ba"
+    },
+    "bootstrap-utility-api": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-utility-api/SKILL.md",
+      "computedHash": "120c43c5cfb7deab255318829f679f0945f676002a37f3b614e7a75c6fcc7e25"
+    },
+    "bootstrap-v6-install": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-v6-install/SKILL.md",
+      "computedHash": "2afe005f7205772bf157e99c88864356ec6042b6b538626efccc460c34c350a7"
+    },
+    "bootstrap-vite": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-vite/SKILL.md",
+      "computedHash": "2f3d7519b73c33f906c448ce06ae300e04016770d76bac7fa7d42086907880c8"
+    },
+    "bootstrap-webpack": {
+      "source": "twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "sourceType": "github",
+      "skillPath": "skills/bootstrap-webpack/SKILL.md",
+      "computedHash": "b57a6e43b743674b7ae1afcace4108dbad140dcbe7d09b846de70fda22ef3a23"
+    }
+  }
+}
