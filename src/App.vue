@@ -1,11 +1,54 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { currentRound, notice, state } from '@/store'
+import BackupControls from './components/BackupControls.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
+import PlayersPanel from './components/PlayersPanel.vue'
+import RoundPanel from './components/RoundPanel.vue'
+import SetupView from './components/SetupView.vue'
+
+function dismissNotice() {
+  notice.value = null
+}
+</script>
 
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
+  <div class="container py-3">
+    <header class="d-flex align-items-baseline gap-3 mb-3">
+      <h1 class="fs-3xl fw-bold mb-0">Rumble</h1>
+      <span v-if="currentRound" class="fg-3">
+        {{
+          currentRound.tiebreaker
+            ? 'Tiebreaker'
+            : `Round ${state.rounds.length} of ${state.plannedRounds}`
+        }}
+      </span>
+    </header>
+
+    <div v-if="notice" class="alert theme-info mb-3" role="status">
+      <div class="flex-grow-1">{{ notice }}</div>
+      <button type="button" class="btn-close" aria-label="Dismiss" @click="dismissNotice"></button>
+    </div>
+
+    <SetupView v-if="!currentRound" />
+    <div v-else class="event">
+      <RoundPanel />
+      <PlayersPanel />
+    </div>
+
+    <BackupControls />
+    <ConfirmDialog />
+  </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.event {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (min-width: 992px) {
+  .event {
+    grid-template-columns: minmax(0, 1fr) 27rem;
+  }
+}
+</style>

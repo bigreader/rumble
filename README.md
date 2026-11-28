@@ -1,61 +1,224 @@
-# rumble
+# Rumble
 
-This template should help get you started developing with Vue 3 in Vite.
+A small, local-only tournament organizer for casual 4-player free-for-all events. The
+organizer adds players, pairs them into tables, taps each table's winner, and pairs the next
+round Swiss-style. It's built for the organizer only: players never see it.
 
-## Recommended IDE Setup
+There's no backend, account, or network connection. Everything runs in the browser and is
+saved in its localStorage.
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+## Running it
 
 ```sh
 npm install
+npm run dev        # http://localhost:5173
 ```
 
-### Compile and Hot-Reload for Development
+`npm run build` type-checks and builds a static site into `dist/`. You can serve it with
+`npm run preview` or any static file server.
+
+## Using Rumble
+
+### Setup
+
+- **Add players** by typing a name and pressing Enter. To add many at once, paste a list (one
+  per line, or separated by commas, semicolons or tabs). Duplicate names (case-insensitive)
+  are rejected.
+- **Add test players**: "Add [8] test players" adds Player 1, Player 2, and so on, skipping
+  any names already in use.
+- **Rename** a player by clicking their name. **Remove** them with ×.
+- **Rounds**: set the planned number of rounds (default 3). The preview line shows how the
+  players will be split, e.g. "13 players → 4 tables (4, 3, 3, 3)".
+- **Pair round 1** starts the event. It needs at least 2 players.
+
+### During a round
+
+- **Report winners**: tap a player on a table card to mark them as that table's winner. Tap
+  them again to clear it. Each table card shows its size ("4p") and whether it's still
+  Playing or Reported. Players show their wins coming into this round, and the winner gets a
+  badge with their new total.
+- **Pair the next round**: **Pair round N** is enabled once every table has reported. After
+  the planned rounds it becomes **Pair extra round**, which also raises the planned count.
+- **Past rounds** have tabs at the top. Winners there can still be corrected. This updates
+  the standings, but not pairings that have already been made.
+
+### Rearranging
+
+**Rearrange** switches the round into editing mode. Tapping a player picks them up. Then:
+
+- Tap another player to **swap** their seats.
+- Tap **Move here** on a table, or **+ Move to a new table**.
+- Tap **Sit [name] out this round** to move them to the waiting list.
+- **Re-pair open tables** re-pairs everyone at tables that haven't reported, plus anyone
+  waiting.
+- **Delete this round** removes the current round's pairings and results. Players are kept.
+  Deleting round 1 returns to setup.
+
+Tables that have reported are locked while rearranging, so a result can't be lost by
+accident. Clear the winner first to change one of those tables.
+
+### Players and standings
+
+The side panel shows each player's rank, **Record** (wins-losses), and the two tiebreaker
+columns, **Opp** and **±** (see [Standings](#standings)). After the final round it's titled
+"Final standings" and highlights first place. Rounds a player sat out don't count as losses.
+
+The ⋮ menu on each row has:
+
+- **Rename**.
+- **Drop**, with confirmation. The player leaves their table if it hasn't reported yet, and
+  isn't paired in later rounds. Their results are kept.
+- **Bring back**, for dropped players.
+- **Delete**, only for dropped players who have never played.
+
+### Latecomers and the waiting list
+
+When a player is added or brought back while tables are still playing, Rumble asks
+**"Seat [name] now?"**:
+
+- **Wait for next round** (the default, focused button): the player sits out this round.
+  That means no game and no win. They're paired normally in the next round.
+- **Seat now**: anyone already waiting is seated together with them first, so latecomers play
+  each other. A lone player takes the smallest open seat, or, if every table still playing is
+  full, gets a new table made by moving one player from each of up to two of those tables. A
+  banner says who moved where.
+
+If the round is already fully reported, new players just wait, with no prompt.
+
+Waiting players are listed under **Not playing this round**. **Seat them (together) now**
+seats them later using the same rules. They can also be placed by hand in Rearrange mode.
+
+If dropping a player leaves only one person at their table, that person is moved to another
+table, joining waiting players first if there are any.
+
+### Tiebreaker table
+
+If two or more players share the most wins after the final round, **Pair tiebreaker table**
+appears. It adds a round, labelled "Tiebreaker", with a single table of exactly those players,
+however many there are. Everyone else sits it out, though they can be seated by hand. The
+tiebreaker's winner gets an extra win, which settles first place.
+
+Seating a single waiting player during a tiebreaker would mean adding them to the tiebreaker
+table, or moving a tiebreaker player to a new table with them. In that case Rumble warns first,
+naming the affected table and players. Two or more waiting players get a table of their own,
+so there's no warning.
+
+### Backups
+
+The footer has **Download backup** (a JSON file), **Restore backup** (with confirmation),
+and **New tournament** (clears everything, with confirmation).
+
+## How pairing works
+
+The code is in [src/pairing.ts](src/pairing.ts).
+
+**Table sizes.** As many tables of 4 as possible, then 3s. Tables of 2 are used only when
+nothing else works, which is exactly 2 or 5 players. Nobody is left alone with a bye.
+
+**Choosing tables.** In order of priority, each strictly more important than the next:
+
+1. **Wins**: players with the same number of wins sit together, with the top tables
+   numbered first. When a win group doesn't fill its tables evenly, the closest players by
+   wins fill the gap.
+2. **Fewest repeat opponents** among arrangements that are equally good on wins.
+3. **Small-table rotation**: seats at tables of 3 or 2 are easier to win, so they go to
+   players who've had the fewest of them so far.
+
+Round 1 has no history, so it's a random split.
+
+**Method.** Local search: start from players sorted by wins, swap pairs of players between
+tables while that lowers the cost, and repeat from 50 random starting orders, keeping the best
+result. A 40-player round takes a few tens of milliseconds.
+
+**Mid-round seating** (`seatPlayer`) only ever touches tables that haven't reported.
+
+## Standings
+
+The code is in [src/standings.ts](src/standings.ts). Only reported tables count.
+
+Players are ranked by **wins**, then:
+
+1. **Opp** (strength of schedule): the average win rate of everyone they've sat with. Each
+   opponent counts once per game, and anyone below 25% counts as 25%. Shown to one decimal
+   place, so the displayed order always matches the ranking.
+2. **±** (wins above expected): each game is expected to give 1 ÷ table size wins, so a win at
+   a table of 4 is +0.75, a loss −0.25, and a win at a table of 3 is +0.67.
+
+Players tied on all three share a rank. Players who haven't played a reported game show "–"
+for Opp and rank after everyone else with the same wins.
+
+## Data and reliability
+
+The tournament is saved to localStorage under `rumble.tournament` after every change.
+
+- **Unreadable data**: if saved data can't be read on load, it's copied to
+  `rumble.tournament.unreadable.<timestamp>` instead of being overwritten, and a new
+  tournament starts.
+- **Replaced tournaments**: starting a new tournament or restoring a backup first copies the
+  current one to `rumble.tournament.previous`. There's no button for this; recover it from
+  the browser's developer tools if needed.
+- **Multiple tabs**: tabs open on the app stay in sync, so an old tab never overwrites newer
+  results.
+- **Failed saves**: if saving fails (e.g. storage is full or blocked), a banner warns the
+  organizer to download a backup.
+- **Saved format**: plain JSON, version 1 (see [src/types.ts](src/types.ts)). Restored
+  backups get a basic shape check.
+
+Data lives in one browser on one device. Use **Download backup** to move it or keep a copy.
+
+## Project structure
+
+```text
+src/
+  types.ts           Saved data: Tournament, Player, Round, Table
+  pairing.ts         Table sizes, Swiss pairing, mid-round seating (pure functions)
+  standings.ts       Ranking and tiebreakers (pure function)
+  store.ts           Reactive state, saving, and every action the UI calls
+  confirm.ts         Promise-based confirm() used with <ConfirmDialog>
+  App.vue            Layout: setup screen, or round panel + players panel
+  components/
+    SetupView.vue        Player list and round count before round 1
+    RoundPanel.vue       Round tabs, actions, tables, rearrange mode, waiting list
+    TableCard.vue        One table: players, winner, move targets
+    PlayersPanel.vue     Standings table with ⋮ menus
+    PlayerAddForm.vue    Name input with paste-a-list support
+    EditableName.vue     Click-to-rename name
+    ActionMenu.vue       ⋮ menu (native popover, Bootstrap menu styles)
+    RoundCountInput.vue  − N rounds + control
+    ConfirmDialog.vue    Modal for confirm()
+    BackupControls.vue   Download / restore / new tournament
+  *.spec.ts          Vitest unit tests
+e2e/                 Playwright end-to-end tests
+```
+
+The stack is Vue 3 single-file components with TypeScript and Vite. Styling uses Bootstrap 6
+(`6.0.0-alpha.2`), compiled CSS only, plus small scoped styles. Bootstrap's JavaScript isn't
+used, and no other runtime dependencies are added.
+
+## Development
 
 ```sh
-npm run dev
+npm run dev          # dev server with hot reload
+npm run build        # type-check + production build
+npm run test:unit    # Vitest: pairing and standings (watch mode; add `run` for a single pass)
+npm run test:e2e     # Playwright: full tournament flow and tiebreaker
+npm run format       # Prettier
 ```
 
-### Type-Check, Compile and Minify for Production
+For end-to-end tests, run `npx playwright install` once first. Outside CI, Playwright opens
+visible browsers against the dev server. To run headless against a production build, use
+`npm run build && CI=1 npm run test:e2e -- --project=chromium`.
 
-```sh
-npm run build
-```
+Pairing is randomized, so the unit tests check properties (sizes, grouping, best-possible
+repeat counts) rather than exact tables.
 
-### Run End-to-End Tests with [Playwright](https://playwright.dev)
+## Known limitations
 
-```sh
-# Install browsers for the first run
-npx playwright install
-
-# When testing on CI, must build the project first
-npm run build
-
-# Runs the end-to-end tests
-npm run test:e2e
-# Runs the tests only on Chromium
-npm run test:e2e -- --project=chromium
-# Runs the tests of a specific file
-npm run test:e2e -- tests/example.spec.ts
-# Runs the tests in debug mode
-npm run test:e2e -- --debug
-```
+- **Only winners are recorded**, not 2nd–4th place, so tiebreakers are based on wins and
+  table sizes only.
+- **No undo**. Destructive actions ask for confirmation, and **Delete this round** can undo a
+  pairing, but there's no general undo history.
+- **No head-to-head or random final tiebreaker**: players tied on wins, Opp and ± share a
+  rank.
+- **Bootstrap 6 is an alpha release.** The app only uses its compiled CSS, so swapping it out
+  would be confined to class names.
