@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { confirm } from '@/confirm'
 import { exportTournament, isTournament, notice, replaceTournament, resetTournament } from '@/store'
+
+const fileInput = ref<HTMLInputElement>()
 
 function download() {
   const blob = new Blob([exportTournament()], { type: 'application/json' })
@@ -50,12 +53,12 @@ async function startOver() {
 
 <template>
   <footer class="backup d-flex align-items-center gap-2 flex-wrap fs-sm fg-3">
-    <span class="me-auto">Everything is saved automatically in this browser.</span>
-    <button type="button" class="btn-text btn-sm" @click="download">Download backup</button>
-    <label class="btn-text btn-sm">
-      Restore backup
-      <input type="file" accept=".json,application/json" hidden @change="restore" />
-    </label>
+    <p class="me-auto mb-0">
+      Everything is saved in this browser. You can
+      <button type="button" class="link" @click="download">download</button> or
+      <button type="button" class="link" @click="fileInput?.click()">restore</button> a backup file.
+    </p>
+    <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="restore" />
     <button type="button" class="btn-text theme-danger btn-sm" @click="startOver">
       New tournament
     </button>
@@ -63,6 +66,20 @@ async function startOver() {
 </template>
 
 <style scoped>
+.link {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--bs-fg-body);
+}
+
 .backup {
   padding-block: 1rem;
   margin-top: 2rem;

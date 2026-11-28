@@ -105,7 +105,7 @@ so there's no warning.
 
 ### Backups
 
-The footer has **Download backup** (a JSON file), **Restore backup** (with confirmation),
+The footer has **Download** and **Restore** links for a backup file (JSON; restoring asks first),
 and **New tournament** (clears everything, with confirmation).
 
 ## How pairing works
@@ -164,7 +164,7 @@ The tournament is saved to localStorage under `rumble.tournament` after every ch
 - **Saved format**: plain JSON, version 1 (see [src/types.ts](src/types.ts)). Restored
   backups get a basic shape check.
 
-Data lives in one browser on one device. Use **Download backup** to move it or keep a copy.
+Data lives in one browser on one device. Use the **Download** link in the footer to move it or keep a copy.
 
 ## Project structure
 
