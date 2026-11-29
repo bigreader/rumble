@@ -17,6 +17,7 @@ import {
   state,
   type Standing,
 } from '@/store'
+import { isReported } from '@/types'
 import ActionMenu from './ActionMenu.vue'
 import EditableName from './EditableName.vue'
 import PlayerAddForm from './PlayerAddForm.vue'
@@ -68,6 +69,20 @@ function toggleHighlight(playerId: string) {
 
 function metLabel(count: number) {
   return count > 1 ? `met ${count}×` : 'met'
+}
+
+// Players at a table in the current round that hasn't reported yet.
+const stillPlaying = computed(
+  () =>
+    new Set(
+      (currentRound.value?.tables ?? []).filter((t) => !isReported(t)).flatMap((t) => t.playerIds),
+    ),
+)
+
+function recordNote({ player }: Standing) {
+  if (player.dropped) return 'Dropped'
+  if (stillPlaying.value.has(player.id)) return 'Still playing this round'
+  return undefined
 }
 
 const anyDraws = computed(() => standings.value.some((row) => row.draws > 0))
@@ -151,7 +166,11 @@ async function drop({ player }: Standing) {
               {{ metLabel(metBefore.get(row.player.id)!) }}
             </span>
           </td>
-          <td class="text-end fw-semibold text-nowrap">
+          <td
+            class="text-end fw-semibold text-nowrap"
+            :class="{ 'record-dim': recordNote(row) }"
+            :title="recordNote(row)"
+          >
             {{ row.wins }}-{{ row.played - row.wins - row.draws
             }}<template v-if="row.draws">-{{ row.draws }}</template>
           </td>
@@ -195,9 +214,8 @@ async function drop({ player }: Standing) {
     </table>
 
     <p class="fs-xs fg-3 px-3 py-2 mb-0">
-      Standings are ordered by <strong>record</strong>, then by <strong>Opp</strong>, the average
-      win rate of faced opponents, then <strong>Pts</strong>, points per win/loss based on table
-      size.
+      Standings are ordered by <strong>wins</strong>, then by <strong>Opp</strong>, the average win
+      rate of faced opponents, then <strong>Pts</strong>, points per win/loss based on table size.
     </p>
 
     <p class="fs-xs fg-3 px-3 py-2 mb-0">
@@ -233,6 +251,10 @@ async function drop({ player }: Standing) {
   box-shadow: inset 4px 0 0 var(--bs-warning-bg);
 }
 
+.table td.record-dim {
+  font-weight: normal;
+  color: var(--bs-fg-3);
+}
 .dropped td {
   color: var(--bs-fg-3);
 }

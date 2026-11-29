@@ -52,3 +52,22 @@ function dismissNotice() {
   }
 }
 </style>
+
+<style>
+/* Shared: a subtle wiggle for the player picked up while rearranging. */
+@keyframes wiggle {
+  from {
+    transform: rotate(-0.8deg);
+  }
+  to {
+    transform: rotate(0.8deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wiggle {
+    position: relative;
+    z-index: 2;
+    animation: wiggle 0.18s ease-in-out infinite alternate;
+  }
+}
+</style>

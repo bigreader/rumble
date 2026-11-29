@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
 
-defineProps<{ label: string }>()
+/** `text` shows a labelled button instead of the ⋮ icon. */
+defineProps<{ label: string; text?: string }>()
 
 const id = useId()
 const button = ref<HTMLButtonElement>()
@@ -49,12 +50,13 @@ function onClick(event: MouseEvent) {
   <button
     ref="button"
     type="button"
-    class="btn-text btn-xs btn-icon"
+    :class="text ? 'btn-text btn-sm' : 'btn-text btn-xs btn-icon'"
     :popovertarget="id"
-    :aria-label="label"
+    :aria-label="text ? undefined : label"
     :title="label"
   >
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+    <template v-if="text">{{ text }} ▾</template>
+    <svg v-else viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
       <circle cx="8" cy="3" r="1.5" />
       <circle cx="8" cy="8" r="1.5" />
       <circle cx="8" cy="13" r="1.5" />

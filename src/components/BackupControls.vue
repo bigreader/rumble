@@ -1,9 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { confirm } from '@/confirm'
-import { exportTournament, isTournament, notice, replaceTournament, resetTournament } from '@/store'
+import {
+  currentRound,
+  exportTournament,
+  isTournament,
+  notice,
+  pickRandomWinners,
+  replaceTournament,
+  resetTournament,
+} from '@/store'
+import { isReported } from '@/types'
+import ActionMenu from './ActionMenu.vue'
 
 const fileInput = ref<HTMLInputElement>()
+
+const hasOpenTables = computed(
+  () => !!currentRound.value?.tables.some((t) => !isReported(t) && t.playerIds.length),
+)
 
 function download() {
   const blob = new Blob([exportTournament()], { type: 'application/json' })
@@ -59,6 +73,11 @@ async function startOver() {
       <button type="button" class="link" @click="fileInput?.click()">restore</button> a backup file.
     </p>
     <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="restore" />
+    <ActionMenu label="Debug tools" text="Debug">
+      <button type="button" class="menu-item" :disabled="!hasOpenTables" @click="pickRandomWinners">
+        Pick random winners for open tables
+      </button>
+    </ActionMenu>
     <button type="button" class="btn-text theme-danger btn-sm" @click="startOver">
       New tournament
     </button>

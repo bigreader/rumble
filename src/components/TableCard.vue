@@ -23,6 +23,7 @@ const size = computed(() => props.table.playerIds.length)
 const reported = computed(() => isReported(props.table))
 // Reported tables are left alone while rearranging, so results can't be lost by accident.
 const locked = computed(() => props.arranging && reported.value)
+// The picked-up player can move to this table, or swap with anyone at it.
 const canMoveHere = computed(
   () =>
     props.arranging &&
@@ -70,7 +71,8 @@ function winsLabel(id: string, add = 0) {
         :class="{
           'theme-success winner': !arranging && id === table.winnerId,
           other: !arranging && reported && id !== table.winnerId,
-          'theme-primary selected': arranging && id === selectedId,
+          'theme-primary selected wiggle': arranging && id === selectedId,
+          'theme-primary swap-target': canMoveHere,
           'highlight-player': id === highlightedId,
           'highlight-met': met.has(id),
         }"
@@ -78,7 +80,9 @@ function winsLabel(id: string, add = 0) {
         :aria-pressed="arranging ? id === selectedId : id === table.winnerId"
         @click="emit('player', id)"
       >
-        <span class="flex-grow-1">{{ playerName(id) }}</span>
+        <span class="flex-grow-1">
+          {{ canMoveHere ? `Swap with ${playerName(id)}` : playerName(id) }}
+        </span>
         <span v-if="met.has(id)" class="badge badge-subtle theme-warning">
           {{ met.get(id)! > 1 ? `met ${met.get(id)}×` : 'met' }}
         </span>

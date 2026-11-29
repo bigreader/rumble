@@ -185,7 +185,7 @@ test('a table can end in a draw', async ({ page }) => {
   for (const row of await rows.all()) await expect(row).toContainText('0-0-1')
   await expect(page.locator('.players-panel thead')).toContainText('W-L-D')
 
-  // Tapping a player turns the draw into a win; clearing makes the table open again.
+  // Clicking a player turns the draw into a win; clearing makes the table open again.
   await table.locator('.player', { hasText: 'Ana' }).click()
   await expect(table).not.toContainText('Draw')
   await expect(rows.first()).toContainText('1-0')
@@ -246,4 +246,53 @@ test('offers a champion table for the final round', async ({ page }) => {
   await expect(champion.locator('.player')).toHaveCount(3)
   for (const name of ['Ana', 'Ben', 'Cy']) await expect(champion).toContainText(name)
   await expect(page.locator('.table-card')).toHaveCount(3)
+})
+
+test('debug menu picks random winners for open tables', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await addPlayers(page, ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus'])
+  await page.getByRole('button', { name: 'Pair round 1' }).click()
+
+  // Report one table by hand; the debug tool should leave it alone.
+  const first = page.locator('.table-card').first()
+  const chosen = (await first.locator('.player span').first().textContent())!.trim()
+  await first.locator('.player').first().click()
+
+  await page.getByRole('button', { name: 'Debug' }).click()
+  await page.getByRole('button', { name: 'Pick random winners for open tables' }).click()
+  await expect(page.getByText('2 of 2 tables reported')).toBeVisible()
+  await expect(first.locator('.winner')).toContainText(chosen)
+
+  await page.getByRole('button', { name: 'Debug' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Pick random winners for open tables' }),
+  ).toBeDisabled()
+})
+
+test('restarting deletes every round and pairs a new round 1', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await addPlayers(page, ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'])
+  await page.getByRole('button', { name: 'Pair round 1' }).click()
+  for (const table of await page.locator('.table-card').all()) {
+    await table.locator('.player').first().click()
+  }
+  await page.getByRole('button', { name: 'Pair round 2' }).click()
+  await expect(page.getByRole('heading', { name: 'Round 2' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'More round actions' }).click()
+  await page.getByRole('button', { name: 'Restart tournament' }).click()
+  await expect(page.getByRole('dialog')).toContainText('all 2 rounds')
+  await page.getByRole('dialog').getByRole('button', { name: 'Restart' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Round 1' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Round 2', exact: true })).toHaveCount(0)
+  await expect(page.locator('.table-card')).toHaveCount(2)
+  await expect(page.getByText('0 of 2 tables reported')).toBeVisible()
+  for (const row of await page.locator('.players-panel tbody tr').all()) {
+    await expect(row).toContainText('0-0')
+  }
 })

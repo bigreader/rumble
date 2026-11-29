@@ -376,6 +376,14 @@ export function setDraw(table: Table) {
   table.draw = true
 }
 
+/** Testing aid: give every open table in the current round a random winner. */
+export function pickRandomWinners() {
+  for (const table of currentRound.value?.tables ?? []) {
+    if (isReported(table) || !table.playerIds.length) continue
+    table.winnerId = table.playerIds[Math.floor(Math.random() * table.playerIds.length)]!
+  }
+}
+
 /**
  * When the next round is the last planned one and a champion table is possible (see
  * pairWithChampionTable), both ways of pairing it. Only offered when the normal
@@ -486,15 +494,26 @@ export function deleteCurrentRound() {
   notice.value = null
 }
 
-export function replaceTournament(data: Tournament) {
-  // Safety net: keep one copy of whatever is being replaced.
+/** Safety net before wiping data: keep one copy of the current tournament. */
+function keepPreviousCopy() {
   try {
     if (state.players.length) localStorage.setItem(`${STORAGE_KEY}.previous`, exportTournament())
   } catch {
     // Not critical.
   }
+}
+
+export function replaceTournament(data: Tournament) {
+  keepPreviousCopy()
   Object.assign(state, data)
   notice.value = null
+}
+
+/** Delete every round and pair a fresh round 1. Players (and who's dropped) are kept. */
+export function restartTournament() {
+  keepPreviousCopy()
+  state.rounds = []
+  pairNextRound()
 }
 
 export function resetTournament() {

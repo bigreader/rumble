@@ -1,7 +1,7 @@
 # Rumble
 
 A small, local-only tournament organizer for casual 4-player free-for-all events. The
-organizer adds players, pairs them into tables, taps each table's winner, and pairs the next
+organizer adds players, pairs them into tables, clicks each table's winner, and pairs the next
 round Swiss-style. It's built for the organizer only: players never see it.
 
 There's no backend, account, or network connection. Everything runs in the browser and is
@@ -33,7 +33,7 @@ npm run dev        # http://localhost:5173
 
 ### During a round
 
-- **Report winners**: tap a player on a table card to mark them as that table's winner. Tap
+- **Report winners**: click a player on a table card to mark them as that table's winner. Click
   them again to clear it. Each table card shows its size ("4p") and whether it's still
   Playing or Reported. Players show their wins coming into this round, and the winner gets a
   badge with their new total.
@@ -41,7 +41,7 @@ npm run dev        # http://localhost:5173
   as reported, so the round can finish. Each player gets a draw, which is a game played with
   no win and no loss, shown as a third number in their record (e.g. "1-0-1"). Draws lower
   win rates, so they affect **Opp**, and give 0 **Pts**. For pairing, its players count as
-  having met. Tapping a player on a drawn table makes them the winner instead.
+  having met. Clicking a player on a drawn table makes them the winner instead.
 - **Pair the next round**: **Pair round N** is enabled once every table has reported. After
   the planned rounds it becomes **Pair extra round**, which also raises the planned count.
 - **Past rounds** have tabs at the top. Winners there can still be corrected. This updates
@@ -49,15 +49,21 @@ npm run dev        # http://localhost:5173
 
 ### Rearranging
 
-**Rearrange** switches the round into editing mode. Tapping a player picks them up. Then:
+**Rearrange** switches the round into editing mode. Clicking a player picks them up. Then:
 
-- Tap another player to **swap** their seats.
-- Tap **Move here** on a table, or **+ Move to a new table**.
-- Tap **Sit [name] out this round** to move them to the waiting list.
+- Click another player to **swap** their seats.
+- Click **Move here** on a table, or **+ Move to a new table**.
+- Click **Sit [name] out this round** under **Not playing this round** to sit them out. That area
+  appears while a seated player is picked up, even if nobody is waiting yet.
 - **Re-pair open tables** re-pairs everyone at tables that haven't reported, plus anyone
   waiting.
+
+The ⋮ menu next to **Rearrange** has two more actions, both with confirmation:
+
 - **Delete this round** removes the current round's pairings and results. Players are kept.
   Deleting round 1 returns to setup.
+- **Restart tournament** deletes every round and result, then pairs a fresh round 1 with the
+  same players. Dropped players stay dropped.
 
 Tables that have reported are locked while rearranging, so a result can't be lost by
 accident. Clear the result first to change one of those tables.
@@ -133,6 +139,12 @@ so there's no warning.
 The footer has **Download** and **Restore** links for a backup file (JSON; restoring asks first),
 and **New tournament** (clears everything, with confirmation).
 
+### Debug menu
+
+The footer's **Debug** menu has testing aids. **Pick random winners for open tables** gives
+every unreported table in the current round a random winner. Tables that have already reported
+are left alone.
+
 ## How pairing works
 
 The code is in [src/pairing.ts](src/pairing.ts).
@@ -182,8 +194,8 @@ The tournament is saved to localStorage under `rumble.tournament` after every ch
 - **Unreadable data**: if saved data can't be read on load, it's copied to
   `rumble.tournament.unreadable.<timestamp>` instead of being overwritten, and a new
   tournament starts.
-- **Replaced tournaments**: starting a new tournament or restoring a backup first copies the
-  current one to `rumble.tournament.previous`. There's no button for this; recover it from
+- **Replaced tournaments**: starting a new tournament, restarting one, or restoring a backup
+  first copies the current one to `rumble.tournament.previous`. There's no button for this; recover it from
   the browser's developer tools if needed.
 - **Multiple tabs**: tabs open on the app stay in sync, so an old tab never overwrites newer
   results.

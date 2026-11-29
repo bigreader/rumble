@@ -12,6 +12,7 @@ import {
   pairTiebreaker,
   playerName,
   repairUnreported,
+  restartTournament,
   roundComplete,
   setDraw,
   setWinner,
@@ -23,6 +24,7 @@ import {
   waitingPlayers,
 } from '@/store'
 import { isReported, type Round, type Table } from '@/types'
+import ActionMenu from './ActionMenu.vue'
 import TableCard from './TableCard.vue'
 
 const viewIndex = ref(state.rounds.length - 1)
@@ -76,7 +78,7 @@ function stopArranging() {
 
 function onPlayer(table: Table, playerId: string) {
   if (!arranging.value) {
-    // Tap the winner; tap them again to clear.
+    // Click the winner; click them again to clear.
     setWinner(table, table.winnerId === playerId ? null : playerId)
     return
   }
@@ -141,13 +143,33 @@ async function removeRound() {
   })
   if (ok) deleteCurrentRound()
 }
+
+async function restart() {
+  const rounds = state.rounds.length
+  const ok = await confirm({
+    title: 'Restart the tournament?',
+    message: `This deletes ${rounds === 1 ? 'the round' : `all ${rounds} rounds`} and every result, then pairs a new round 1. Players are kept.`,
+    confirmLabel: 'Restart',
+    danger: true,
+  })
+  if (ok) {
+    restartTournament()
+    stopArranging()
+  }
+}
 </script>
 
 <template>
   <section class="round-panel">
     <nav v-if="state.rounds.length > 1" class="nav nav-pills mb-3" aria-label="Rounds">
-      <button v-for="(r, i) in state.rounds" :key="i" type="button" class="nav-link"
-        :class="{ active: i === roundNumber - 1 }" @click="viewRound(i)">
+      <button
+        v-for="(r, i) in state.rounds"
+        :key="i"
+        type="button"
+        class="nav-link"
+        :class="{ active: i === roundNumber - 1 }"
+        @click="viewRound(i)"
+      >
         {{ roundLabel(r, i) }}
       </button>
     </nav>
@@ -158,22 +180,47 @@ async function removeRound() {
         <p class="fg-3 mb-0">{{ reportedCount }} of {{ round.tables.length }} tables reported</p>
       </div>
       <template v-if="isCurrent">
-        <button v-if="!arranging" type="button" class="btn-outline theme-secondary" @click="arranging = true">
+        <ActionMenu v-if="!arranging" label="More round actions">
+          <button type="button" class="menu-item theme-danger" @click="removeRound">
+            Delete this round
+          </button>
+          <button type="button" class="menu-item theme-danger" @click="restart">
+            Restart tournament
+          </button>
+        </ActionMenu>
+        <button
+          v-if="!arranging"
+          type="button"
+          class="btn-outline theme-secondary"
+          @click="arranging = true"
+        >
           Rearrange
         </button>
-        <button v-if="!arranging" type="button"
+        <button
+          v-if="!arranging"
+          type="button"
           :class="[roundComplete && !isFinalRound ? 'btn-solid' : 'btn-outline', 'theme-primary']"
-          :disabled="!roundComplete" :title="roundComplete ? undefined : 'Report every table first'"
-          @click="pairNextRound(championTableOption?.normal)">
+          :disabled="!roundComplete"
+          :title="roundComplete ? undefined : 'Report every table first'"
+          @click="pairNextRound(championTableOption?.normal)"
+        >
           {{ isFinalRound ? 'Pair extra round' : `Pair round ${roundNumber + 1}` }}
         </button>
-        <button v-if="!arranging && championTableOption" type="button" class="btn-solid theme-primary"
-          @click="pairNextRound(championTableOption.champion)">
+        <button
+          v-if="!arranging && championTableOption"
+          type="button"
+          class="btn-solid theme-primary"
+          @click="pairNextRound(championTableOption.champion)"
+        >
           Pair champion table
         </button>
-        <button v-if="!arranging && roundComplete && isFinalRound && tiedLeaders.length" type="button"
-          class="btn-solid theme-primary" :title="`One table for ${tiedNames}; nobody else plays`"
-          @click="pairTiebreaker">
+        <button
+          v-if="!arranging && roundComplete && isFinalRound && tiedLeaders.length"
+          type="button"
+          class="btn-solid theme-primary"
+          :title="`One table for ${tiedNames}; nobody else plays`"
+          @click="pairTiebreaker"
+        >
           Pair tiebreaker table
         </button>
       </template>
@@ -185,23 +232,16 @@ async function removeRound() {
           <strong>Rearranging.</strong>
           {{
             selectedId
-              ? 'Tap another player to swap seats, or tap “Move here” on a table.'
-              : 'Tap a player to pick them up.'
+              ? 'Click another player to swap seats, or click a “Move here” button to move them.'
+              : 'Click a player to pick them up.'
           }}
         </p>
         <div class="d-flex gap-2 flex-wrap">
           <button type="button" class="btn-solid theme-primary btn-sm" @click="stopArranging">
             Done
           </button>
-          <button v-if="selectedIsSeated" type="button" class="btn-outline theme-primary btn-sm"
-            @click="sitOutSelected">
-            Sit {{ playerName(selectedId!) }} out this round
-          </button>
           <button type="button" class="btn-outline theme-primary btn-sm" @click="repair">
             Re-pair open tables
-          </button>
-          <button type="button" class="btn-text theme-danger btn-sm" @click="removeRound">
-            Delete this round
           </button>
         </div>
       </div>
@@ -238,30 +278,71 @@ async function removeRound() {
     </p>
 
     <div class="tables">
-      <TableCard v-for="table in tables" :key="table.id" :table="table" :arranging="arranging" :selected-id="selectedId"
-        :wins="winsBefore" :highlighted-id="highlightedPlayerId" :met="metBefore" @player="onPlayer(table, $event)"
-        @move-here="moveSelected(table)" @draw="setDraw(table)" @clear="setWinner(table, null)" />
-      <button v-if="arranging && selectedId" type="button" class="btn-outline theme-primary new-table"
-        @click="moveSelected(null)">
+      <TableCard
+        v-for="table in tables"
+        :key="table.id"
+        :table="table"
+        :arranging="arranging"
+        :selected-id="selectedId"
+        :wins="winsBefore"
+        :highlighted-id="highlightedPlayerId"
+        :met="metBefore"
+        @player="onPlayer(table, $event)"
+        @move-here="moveSelected(table)"
+        @draw="setDraw(table)"
+        @clear="setWinner(table, null)"
+      />
+      <button
+        v-if="arranging && selectedId"
+        type="button"
+        class="btn-outline theme-primary new-table"
+        @click="moveSelected(null)"
+      >
         + Move to a new table
       </button>
     </div>
 
-    <div v-if="isCurrent && waitingPlayers.length" class="mt-3">
+    <div
+      v-if="isCurrent && (waitingPlayers.length || (arranging && selectedIsSeated))"
+      class="mt-3 waiting"
+    >
       <h3 class="fs-md fw-semibold">Not playing this round</h3>
       <div class="d-flex gap-2 flex-wrap">
-        <button v-for="player in waitingPlayers" :key="player.id" type="button" :class="[
-          'btn-sm',
-          arranging && player.id === selectedId ? 'btn-solid' : 'btn-outline',
-          arranging ? 'theme-primary' : 'theme-secondary',
-        ]" :disabled="!arranging" @click="onArrangePick(player.id, null)">
-          {{ player.name }}
+        <button
+          v-for="player in waitingPlayers"
+          :key="player.id"
+          type="button"
+          :class="[
+            'btn-sm',
+            arranging && player.id === selectedId
+              ? 'btn-solid wiggle'
+              : arranging && selectedIsSeated
+                ? 'btn-subtle'
+                : 'btn-outline',
+            arranging ? 'theme-primary' : 'theme-secondary',
+          ]"
+          :disabled="!arranging"
+          @click="onArrangePick(player.id, null)"
+        >
+          {{ arranging && selectedIsSeated ? `Swap with ${player.name}` : player.name }}
+        </button>
+        <button
+          v-if="arranging && selectedIsSeated"
+          type="button"
+          class="btn-subtle theme-primary btn-sm"
+          @click="sitOutSelected"
+        >
+          Sit {{ playerName(selectedId!) }} out this round
         </button>
       </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+      <div v-if="waitingPlayers.length" class="d-flex align-items-center gap-2 flex-wrap mt-2">
         <span v-if="!round.tiebreaker" class="fs-sm fg-3">They'll be paired next round.</span>
-        <button v-if="!arranging && !roundComplete" type="button" class="btn-subtle theme-primary btn-sm"
-          @click="seatWaitingPlayersSafely">
+        <button
+          v-if="!arranging && !roundComplete"
+          type="button"
+          class="btn-subtle theme-primary btn-sm"
+          @click="seatWaitingPlayersSafely"
+        >
           Seat {{ waitingPlayers.length === 1 ? 'them' : 'them together' }} now
         </button>
       </div>
